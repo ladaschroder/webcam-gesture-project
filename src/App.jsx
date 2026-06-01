@@ -7,13 +7,19 @@ import './App.css'
 function App() {
   const {
     canvasRef,
+    clearDrawing,
+    colorLabel,
+    colorValue,
+    cycleColor,
+    drawingCanvasRef,
     handleCameraError,
     handleCameraReady,
     isLoading,
     isRunning,
-    puckRef,
+    savePhoto,
     startCamera,
     stopCamera,
+    strokeCount,
     tracking,
     webcamRef,
   } = useHandTracking()
@@ -23,28 +29,34 @@ function App() {
       <header className="topbar">
         <div>
           <p className="eyebrow">Webcam control</p>
-          <h1>Hand Puck</h1>
+          <h1>Hand Draw</h1>
         </div>
         <StatusPill mode={tracking.mode} label={tracking.label} />
       </header>
 
-      <section className="workspace" aria-label="Hand controlled object">
+      <section className="workspace" aria-label="Hand controlled drawing">
         <TrackingStage
           canvasRef={canvasRef}
+          drawingCanvasRef={drawingCanvasRef}
           onCameraError={handleCameraError}
           onCameraReady={handleCameraReady}
           isLoading={isLoading}
           isRunning={isRunning}
           onStartCamera={startCamera}
-          puckRef={puckRef}
           webcamRef={webcamRef}
         />
 
         <ControlPanel
+          clearDrawing={clearDrawing}
+          colorLabel={colorLabel}
+          colorValue={colorValue}
+          cycleColor={cycleColor}
           isLoading={isLoading}
           isRunning={isRunning}
+          onSavePhoto={savePhoto}
           onStartCamera={startCamera}
           onStopCamera={stopCamera}
+          strokeCount={strokeCount}
           tracking={tracking}
         />
       </section>

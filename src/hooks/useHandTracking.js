@@ -6,12 +6,12 @@ import {
   drawHand,
   resizeCanvasToVideo,
 } from '../handTracking'
-import { getHandGesture, movePuckWithGesture } from '../gestures'
+import { getHandGesture } from '../gestures'
+import { useDrawing } from './useDrawing'
 
 export function useHandTracking() {
   const webcamRef = useRef(null)
   const canvasRef = useRef(null)
-  const puckRef = useRef(null)
   const handLandmarkerRef = useRef(null)
   const animationRef = useRef(0)
   const lastVideoTimeRef = useRef(-1)
@@ -19,14 +19,22 @@ export function useHandTracking() {
   const [isRunning, setIsRunning] = useState(false)
   const [tracking, setTracking] = useState(READY_STATUS)
 
+  const {
+    clearDrawing,
+    colorLabel,
+    colorValue,
+    cycleColor,
+    drawingCanvasRef,
+    resizeDrawingCanvas,
+    strokeCount,
+    updateDrawing,
+  } = useDrawing()
+
   function stopCamera() {
     cancelAnimationFrame(animationRef.current)
-
     animationRef.current = 0
     lastVideoTimeRef.current = -1
-
     clearCanvas(canvasRef.current)
-    showSearchingPuck(puckRef.current)
     setIsRunning(false)
     setTracking(READY_STATUS)
   }
@@ -34,14 +42,14 @@ export function useHandTracking() {
   function runFrameLoop() {
     const video = webcamRef.current?.video
     const canvas = canvasRef.current
-    const puck = puckRef.current
     const handLandmarker = handLandmarkerRef.current
 
-    if (!video || !canvas || !puck || !handLandmarker) {
+    if (!video || !canvas || !handLandmarker) {
       return
     }
 
     resizeCanvasToVideo(canvas, video)
+    resizeDrawingCanvas(video)
 
     if (hasNewVideoFrame(video, lastVideoTimeRef.current)) {
       lastVideoTimeRef.current = video.currentTime
@@ -51,12 +59,10 @@ export function useHandTracking() {
       if (landmarks) {
         drawHand(canvas, landmarks)
         const gesture = getHandGesture(landmarks)
-
-        movePuckWithGesture(gesture, puck)
+        updateDrawing(gesture)
         setTracking(createTrackingStatus(results, gesture))
       } else {
         clearCanvas(canvas)
-        showSearchingPuck(puck)
         setTracking(createSearchingStatus())
       }
     }
@@ -94,6 +100,51 @@ export function useHandTracking() {
     }
   }
 
+  function savePhoto() {
+    const drawingCanvas = drawingCanvasRef.current;
+    if (!drawingCanvas) return;
+
+    const w = drawingCanvas.width || 1280;
+    const h = drawingCanvas.height || 720;
+
+    const offscreen = document.createElement('canvas');
+    offscreen.width = w;
+    offscreen.height = h;
+    const ctx = offscreen.getContext('2d');
+    if (!ctx) return;
+
+    ctx.fillStyle = '#151514';
+    ctx.fillRect(0, 0, w, h);
+
+    const video = webcamRef.current?.video;
+    if (video && video.readyState >= 2) {
+      ctx.save();
+      ctx.translate(w, 0);
+      ctx.scale(-1, 1);
+      ctx.globalAlpha = 0.86;
+      ctx.drawImage(video, 0, 0, w, h);
+      ctx.restore();
+    }
+
+    ctx.save();
+    ctx.translate(w, 0);
+    ctx.scale(-1, 1);
+    ctx.drawImage(drawingCanvas, 0, 0);
+    ctx.restore();
+
+    offscreen.toBlob((blob) => {
+      if (!blob) return;
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `hand-draw-${Date.now()}.png`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }, 'image/png');
+  }
+
   function handleCameraReady() {
     cancelAnimationFrame(animationRef.current)
     runFrameLoop()
@@ -106,8 +157,6 @@ export function useHandTracking() {
   }
 
   useEffect(() => {
-    showSearchingPuck(puckRef.current)
-
     return () => {
       cancelAnimationFrame(animationRef.current)
       handLandmarkerRef.current?.close()
@@ -116,13 +165,19 @@ export function useHandTracking() {
 
   return {
     canvasRef,
+    clearDrawing,
+    colorLabel,
+    colorValue,
+    cycleColor,
+    drawingCanvasRef,
     handleCameraError,
     handleCameraReady,
     isLoading: tracking.mode === 'loading',
     isRunning,
-    puckRef,
+    savePhoto,
     startCamera,
     stopCamera,
+    strokeCount,
     tracking,
     webcamRef,
   }
@@ -134,11 +189,6 @@ function hasNewVideoFrame(video, lastVideoTime) {
     video.videoWidth > 0 &&
     video.currentTime !== lastVideoTime
   )
-}
-
-function showSearchingPuck(puck) {
-  puck?.setAttribute('data-searching', 'true')
-  puck?.removeAttribute('data-gripped')
 }
 
 function createSearchingStatus() {
@@ -154,7 +204,7 @@ function createTrackingStatus(results, gesture) {
 
   return {
     mode: 'tracking',
-    label: gesture.isPinching ? 'Pinch active' : gesture.name,
+    label: gesture.isPinching ? 'Drawing' : gesture.name,
     hand: hand?.categoryName ?? 'Hand',
     confidence: hand?.score ?? gesture.grip,
     gesture: gesture.name,

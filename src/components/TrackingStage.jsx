@@ -3,12 +3,12 @@ import { VIDEO_CONSTRAINTS } from "../handTracking";
 
 export function TrackingStage({
   canvasRef,
+  drawingCanvasRef,
   onCameraError,
   onCameraReady,
   isLoading,
   isRunning,
   onStartCamera,
-  puckRef,
   webcamRef
 }) {
   return (
@@ -24,10 +24,8 @@ export function TrackingStage({
           videoConstraints={VIDEO_CONSTRAINTS}
         />
       )}
+      <canvas ref={drawingCanvasRef} className="drawing-layer" aria-hidden="true" />
       <canvas ref={canvasRef} className="landmark-layer" aria-hidden="true" />
-      <div ref={puckRef} className="control-object" role="img" aria-label="Puck">
-        <span></span>
-      </div>
 
       {!isRunning && (
         <div className="start-overlay">

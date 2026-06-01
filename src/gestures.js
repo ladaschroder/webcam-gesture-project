@@ -8,7 +8,7 @@ const LANDMARK = {
   RING_BASE: 13,
   RING_TIP: 16,
   PINKY_BASE: 17,
-  PINKY_TIP: 20
+  PINKY_TIP: 20,
 };
 
 export function getHandGesture(landmarks) {
@@ -22,15 +22,22 @@ export function getHandGesture(landmarks) {
   const isPinching = grip > 0.6;
   const isPointingUp = indexTip.y < wrist.y;
   const openFingerCount = countOpenFingers(landmarks);
+  const isPointingLeft = indexTip.x < wrist.x;
 
   return {
     grip,
     indexTip,
     isOpenHand: openFingerCount >= 4,
     isPinching,
+    isPointingLeft,
     isPointingUp,
-    name: getGestureName({ isPinching, isPointingUp, openFingerCount }),
-    rotation: clamp((middleBase.x - wrist.x) * -115, -34, 34)
+    name: getGestureName({
+      isPinching,
+      isPointingLeft,
+      isPointingUp,
+      openFingerCount,
+    }),
+    rotation: clamp((middleBase.x - wrist.x) * -115, -34, 34),
   };
 }
 
@@ -41,7 +48,9 @@ export function movePuckWithGesture(gesture, puck) {
   const currentY = Number(puck.dataset.y) || 0.5;
   const nextX = currentX + (targetX - currentX) * 0.26;
   const nextY = currentY + (targetY - currentY) * 0.26;
+  const scale = gesture.isPointingLeft ? 1.6 : 0.96 + gesture.grip * 0.42;
 
+  puck.style.setProperty("--scale", String(scale));
   puck.dataset.x = String(nextX);
   puck.dataset.y = String(nextY);
   puck.style.setProperty("--x", `${nextX * 100}%`);
@@ -52,7 +61,12 @@ export function movePuckWithGesture(gesture, puck) {
   puck.removeAttribute("data-searching");
 }
 
-function getGestureName({ isPinching, isPointingUp, openFingerCount }) {
+function getGestureName({
+  isPinching,
+  isPointingLeft,
+  isPointingUp,
+  openFingerCount,
+}) {
   if (isPinching) {
     return "Pinch";
   }
@@ -65,6 +79,10 @@ function getGestureName({ isPinching, isPointingUp, openFingerCount }) {
     return "Pointing up";
   }
 
+  if (isPointingLeft) {
+    return "Pointing left";
+  }
+
   return "Tracking";
 }
 
@@ -73,7 +91,7 @@ function countOpenFingers(landmarks) {
     landmarks[LANDMARK.INDEX_TIP].y < landmarks[LANDMARK.INDEX_BASE].y,
     landmarks[LANDMARK.MIDDLE_TIP].y < landmarks[LANDMARK.MIDDLE_BASE].y,
     landmarks[LANDMARK.RING_TIP].y < landmarks[LANDMARK.RING_BASE].y,
-    landmarks[LANDMARK.PINKY_TIP].y < landmarks[LANDMARK.PINKY_BASE].y
+    landmarks[LANDMARK.PINKY_TIP].y < landmarks[LANDMARK.PINKY_BASE].y,
   ];
 
   return openFingers.filter(Boolean).length;
